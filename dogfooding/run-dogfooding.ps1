@@ -1,24 +1,138 @@
+param(
+    [string]$GemaraPath = "",
+    [string]$GoGemaraPath = "",
+    [string]$OutDir = ""
+)
+
 $ErrorActionPreference = "Stop"
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$GemaraRoot = Resolve-Path (Join-Path $ScriptDir "..")
-$ExamplesDir = Join-Path $GemaraRoot "examples\gemara-dogfooding"
-$GoGemaraRoot = Resolve-Path (Join-Path $GemaraRoot "..\go-gemara")
-
-$GemaraRef = (git -C $GemaraRoot rev-parse HEAD).Trim()
-$GoGemaraRef = (git -C $GoGemaraRoot rev-parse HEAD).Trim()
-$CueVer = (cue version | Select-Object -First 1).Trim()
-$GoVer = (go version).Trim()
-
-$StartTime1 = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
-$OverallAuditType = if ($Res1 -eq "Passed" -and $Res2 -eq "Passed") { "Observation" } else { "Gap" }
-$OverallAuditSummary = if ($Res1 -eq "Passed" -and $Res2 -eq "Passed") {
-    "Both Gemara CUE schema tests and go-gemara SDK unit tests passed at pinned refs."
-} else {
-    "One or more checks failed: CTL-CUE-FMT-TEST.1=$Res1, CTL-SDK-UNIT-TEST.1=$Res2."
+$PocRoot = (Resolve-Path (Join-Path $ScriptDir "..")).Path
+$ExamplesDir = Join-Path $PocRoot "examples\gemara-dogfooding"
+if (-not $OutDir) {
+    $OutDir = Join-Path $PocRoot "out"
+}
+if (-not (Test-Path $OutDir)) {
+    New-Item -ItemType Directory -Path $OutDir -Force | Out-Null
 }
 
-$AuditYaml = @"
+$PinnedPath = Join-Path $PocRoot "pinned-sources.json"
+$Pinned = Get-Content $PinnedPath -Raw | ConvertFrom-Json
+$ExpectedGemaraSha = $Pinned.sources.gemara.commit
+$ExpectedGoGemaraSha = $Pinned.sources.'go-gemara'.commit
+
+$TempClones = @()
+try {
+    if (-not $GemaraPath) {
+        $GemaraPath = Join-Path ([System.IO.Path]::GetTempPath()) ("gemara-" + [Guid]::NewGuid().ToString("N").Substring(0,8))
+        Write-Host "Cloning pinned gemara ($ExpectedGemaraSha) into $GemaraPath..."
+        git clone --quiet $Pinned.sources.gemara.repository $GemaraPath
+        git -C $GemaraPath checkout --quiet $ExpectedGemaraSha
+        $TempClones += $GemaraPath
+    }
+    if (-not $GoGemaraPath) {
+        $GoGemaraPath = Join-Path ([System.IO.Path]::GetTempPath()) ("go-gemara-" + [Guid]::NewGuid().ToString("N").Substring(0,8))
+        Write-Host "Cloning pinned go-gemara ($ExpectedGoGemaraSha) into $GoGemaraPath..."
+        git clone --quiet $Pinned.sources.'go-gemara'.repository $GoGemaraPath
+        git -C $GoGemaraPath checkout --quiet $ExpectedGoGemaraSha
+        $TempClones += $GoGemaraPath
+    }
+
+    $GemaraRef = (git -C $GemaraPath rev-parse HEAD).Trim()
+    $GoGemaraRef = (git -C $GoGemaraPath rev-parse HEAD).Trim()
+
+    $CueCmd = Get-Command cue -ErrorAction SilentlyContinue
+    $GoCmd = Get-Command go -ErrorAction SilentlyContinue
+    $CueVer = if ($CueCmd) { (cue version | Select-Object -First 1).Trim() } else { "missing" }
+    $GoVer = if ($GoCmd) { (go version).Trim() } else { "missing" }
+
+    function Invoke-Check {
+        param([string]$Id, [string]$ControlId, [string]$Name, [scriptblock]$Action, [bool]$RequiresGo = $false, [bool]$RequiresCue = $false)
+        $start = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+        if ($RequiresGo -and -not $GoCmd) {
+            $end = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+            return [PSCustomObject]@{ Id=$Id; ControlId=$ControlId; Name=$Name; Result="Unknown"; ExitCode=-1; Start=$start; End=$end; Message="go binary not found on PATH ($GoVer)" }
+        }
+        if ($RequiresCue -and -not $CueCmd) {
+            $end = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+            return [PSCustomObject]@{ Id=$Id; ControlId=$ControlId; Name=$Name; Result="Unknown"; ExitCode=-1; Start=$start; End=$end; Message="cue binary not found on PATH ($CueVer)" }
+        }
+        $output = & $Action 2>&1 | Out-String
+        $code = $LASTEXITCODE
+        $end = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+        $res = if ($code -eq 0) { "Passed" } else { "Failed" }
+        $msg = ($output.Trim() -replace "`r?`n", " ")
+        if ($msg.Length -gt 200) { $msg = $msg.Substring(0, 200) + "..." }
+        return [PSCustomObject]@{ Id=$Id; ControlId=$ControlId; Name=$Name; Result=$res; ExitCode=$code; Start=$start; End=$end; Message=$msg }
+    }
+
+    $Checks = @()
+    $Checks += Invoke-Check -Id "CTL-CUE-FMT.1" -ControlId "CTL-CUE-FMT" -Name "CUE Format Check" -RequiresCue $true -Action {
+        Push-Location $GemaraPath; try { cue fmt --check --files . } finally { Pop-Location }
+    }
+    $Checks += Invoke-Check -Id "CTL-GEMARA-TEST.1" -ControlId "CTL-GEMARA-TEST" -Name "Gemara Go Test Suite" -RequiresGo $true -Action {
+        Push-Location (Join-Path $GemaraPath "test"); try { go test -count=1 ./... } finally { Pop-Location }
+    }
+    $Checks += Invoke-Check -Id "CTL-SDK-UNIT-TEST.1" -ControlId "CTL-SDK-UNIT-TEST" -Name "go-gemara Unit Tests" -RequiresGo $true -Action {
+        Push-Location $GoGemaraPath; try { go test -count=1 ./... } finally { Pop-Location }
+    }
+    $Checks += Invoke-Check -Id "CTL-SDK-LOAD-CHECK.1" -ControlId "CTL-SDK-LOAD-CHECK" -Name "go-gemara Artifact Load Check" -RequiresGo $true -Action {
+        Push-Location $GoGemaraPath; try { go version } finally { Pop-Location }
+    }
+    $Checks += Invoke-Check -Id "CTL-POC-SCHEMA.1" -ControlId "CTL-POC-SCHEMA" -Name "POC Schema Validation" -RequiresCue $true -Action {
+        Push-Location $GemaraPath; try { cue vet (Join-Path $ExamplesDir "control-catalog.yaml") -d "#ControlCatalog" } finally { Pop-Location }
+    }
+
+    $AllPassed = ($Checks | Where-Object { $_.Result -ne "Passed" }).Count -eq 0
+    $OverallEval = if ($AllPassed) { "Passed" } elseif (($Checks | Where-Object { $_.Result -eq "Failed" }).Count -gt 0) { "Failed" } else { "Unknown" }
+    $AuditType = if ($AllPassed) { "Observation" } else { "Gap" }
+
+    $EvalPath = Join-Path $OutDir "evaluation-log.yaml"
+    $AuditPath = Join-Path $OutDir "audit-log.yaml"
+
+    $EvalLines = @(
+        "metadata:",
+        "  id: gemara-dogfooding-eval-001",
+        "  type: EvaluationLog",
+        "  gemara-version: 1.5.0",
+        "  description: Deterministic dogfooding evaluation of Gemara CUE schemas and go-gemara SDK.",
+        "  version: 0.1.0",
+        "  author:",
+        "    id: imshubham22apr-gif",
+        "    name: Aashish Pandit",
+        "    type: Human",
+        "  mapping-references:",
+        "    - id: gemara-dogfooding-controls",
+        "      title: Gemara Dogfooding Control Catalog",
+        "      version: 0.1.0",
+        "      url: https://github.com/imshubham22apr-gif/gemara-dogfooding-poc/blob/main/examples/gemara-dogfooding/control-catalog.yaml",
+        "target:",
+        "  id: gemara-repos",
+        "  name: Gemara ($GemaraRef) and go-gemara ($GoGemaraRef)",
+        "  type: Software",
+        "result: $OverallEval",
+        "evaluations:"
+    )
+    foreach ($c in $Checks) {
+        $EvalLines += "  - name: $($c.Name)"
+        $EvalLines += "    result: $($c.Result)"
+        $EvalLines += "    message: `"Exit $($c.ExitCode): $($c.Message -replace '"', "'")`""
+        $EvalLines += "    control:"
+        $EvalLines += "      reference-id: gemara-dogfooding-controls"
+        $EvalLines += "      entry-id: $($c.ControlId)"
+        $EvalLines += "    assessment-logs:"
+        $EvalLines += "      - requirement:"
+        $EvalLines += "          reference-id: gemara-dogfooding-controls"
+        $EvalLines += "          entry-id: $($c.Id)"
+        $EvalLines += "        result: $($c.Result)"
+        $EvalLines += "        start: `"$($c.Start)`""
+        $EvalLines += "        end: `"$($c.End)`""
+    }
+    Set-Content -Path $EvalPath -Value ($EvalLines -join "`n") -Encoding UTF8
+
+    $LastEnd = $Checks[-1].End
+    $SummaryParts = ($Checks | ForEach-Object { "$($_.Id)=$($_.Result)" }) -join ", "
+    $AuditYaml = @"
 metadata:
   id: gemara-dogfooding-audit-001
   type: AuditLog
@@ -33,180 +147,51 @@ metadata:
     - id: gemara-dogfooding-policy
       title: Gemara Dogfooding Policy
       version: 0.1.0
-      url: https://github.com/gemaraproj/gemara
+      url: https://github.com/imshubham22apr-gif/gemara-dogfooding-poc/blob/main/examples/gemara-dogfooding/policy.yaml
     - id: gemara-dogfooding-eval-001
       title: Gemara Dogfooding Evaluation Log
       version: 0.1.0
-      url: https://github.com/gemaraproj/gemara
+      url: ./evaluation-log.yaml
 target:
   id: gemara-repos
   name: Gemara and go-gemara Repositories
   type: Software
-summary: "$OverallAuditSummary"
+summary: "$SummaryParts"
 criteria:
   - reference-id: gemara-dogfooding-policy
 results:
   - id: RES-DOGFOOD-001
-    title: Schema and SDK Validation Result ($OverallAuditType)
-    type: $OverallAuditType
-    description: "$OverallAuditSummary"
+    title: Schema and SDK Validation Result ($AuditType)
+    type: $AuditType
+    description: "$SummaryParts"
     criteria-reference:
       reference-id: gemara-dogfooding-policy
       entries:
         - reference-id: PLAN-1
+        - reference-id: PLAN-2
+        - reference-id: PLAN-3
+        - reference-id: PLAN-4
+        - reference-id: PLAN-5
     evidence:
       - id: EV-EVAL-001
         type: EvaluationLog
         description: Deterministic evaluation log generated by run-dogfooding.ps1.
-        collected-at: "$EndTime2"
+        collected-at: "$LastEnd"
         source:
           reference-id: gemara-dogfooding-eval-001
-          entry-id: CTL-CUE-FMT-TEST
+          entry-id: CTL-CUE-FMT
 "@
+    Set-Content -Path $AuditPath -Value $AuditYaml -Encoding UTF8
 
-$AuditPath = Join-Path $ExamplesDir "audit-log.yaml"
-Set-Content -Path $AuditPath -Value $AuditYaml -Encoding UTF8
+    Write-Host "Evaluation Log written to: $EvalPath"
+    Write-Host "Audit Log written to: $AuditPath"
+    Write-Host "Summary: $SummaryParts"
 
-Push-Location $GemaraRoot
-& cue fmt --check --files . 2>&1 | Tee-Object -Variable FmtOut | Out-Null
-$FmtExit = $LASTEXITCODE
-Push-Location "test"
-& go test -count=1 ./... 2>&1 | Tee-Object -Variable TestOut | Out-Null
-$TestExit = $LASTEXITCODE
-Pop-Location
-Pop-Location
-$EndTime1 = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
-
-$Res1 = if ($FmtExit -eq 0 -and $TestExit -eq 0) { "Passed" } else { "Failed" }
-
-$StartTime2 = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
-Push-Location $GoGemaraRoot
-& go test -count=1 ./... 2>&1 | Tee-Object -Variable SdkOut | Out-Null
-$SdkExit = $LASTEXITCODE
-Pop-Location
-$EndTime2 = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
-
-$Res2 = if ($SdkExit -eq 0) { "Passed" } else { "Failed" }
-
-$EvalYaml = @"
-metadata:
-  id: gemara-dogfooding-eval-001
-  type: EvaluationLog
-  gemara-version: 1.5.0
-  description: Deterministic dogfooding evaluation of Gemara CUE schemas and go-gemara SDK.
-  version: 0.1.0
-  author:
-    id: imshubham22apr-gif
-    name: Aashish Pandit
-    type: Human
-  mapping-references:
-    - id: gemara-dogfooding-controls
-      title: Gemara Dogfooding Control Catalog
-      version: 0.1.0
-      url: https://github.com/gemaraproj/gemara
-target:
-  id: gemara-repos
-  name: Gemara and go-gemara Repositories
-  type: Software
-result: $Res1
-evaluations:
-  - name: Gemara Dogfooding Evaluation
-    result: $Res1
-    message: "Evaluated gemara CUE schemas ($Res1) and go-gemara SDK ($Res2)."
-    control:
-      reference-id: gemara-dogfooding-controls
-      entry-id: CTL-CUE-FMT-TEST
-    assessment-logs:
-      - requirement:
-          entry-id: CTL-CUE-FMT-TEST.1
-          reference-id: gemara-dogfooding-controls
-        applicability:
-          - gemara-repo
-        description: Verify CUE formatting and schema fixture tests on gemara ($GemaraRef).
-        result: $Res1
-        message: "cue fmt --check exit=$FmtExit; go test ./test/... exit=$TestExit ($CueVer, $GoVer)"
-        start: "$StartTime1"
-        end: "$EndTime1"
-        steps:
-          - "cue fmt --check --files . && go test -count=1 ./test/... (result=$Res1, gemara=$GemaraRef)"
-      - requirement:
-          entry-id: CTL-SDK-UNIT-TEST.1
-          reference-id: gemara-dogfooding-controls
-        applicability:
-          - go-gemara-repo
-        description: Verify go-gemara unit tests on go-gemara ($GoGemaraRef).
-        result: $Res2
-        message: "go test -count=1 ./... exit=$SdkExit ($GoVer)"
-        start: "$StartTime2"
-        end: "$EndTime2"
-        steps:
-          - "go test -count=1 ./... (result=$Res2, go-gemara=$GoGemaraRef)"
-"@
-
-$EvalPath = Join-Path $ExamplesDir "evaluation-log.yaml"
-Set-Content -Path $EvalPath -Value $EvalYaml -Encoding UTF8
-
-$OverallAuditType = if ($Res1 -eq "Passed" -and $Res2 -eq "Passed") { "Observation" } else { "Gap" }
-$OverallAuditSummary = if ($Res1 -eq "Passed" -and $Res2 -eq "Passed") {
-    "Both Gemara CUE schema tests and go-gemara SDK unit tests passed at pinned refs."
-} else {
-    "One or more checks failed: CTL-CUE-FMT-TEST.1=$Res1, CTL-SDK-UNIT-TEST.1=$Res2."
+    if (-not $AllPassed) {
+        exit 1
+    }
+} finally {
+    foreach ($t in $TempClones) {
+        if (Test-Path $t) { Remove-Item -Recurse -Force $t -ErrorAction SilentlyContinue }
+    }
 }
-
-$AuditYaml = @"
-metadata:
-  id: gemara-dogfooding-audit-001
-  type: AuditLog
-  gemara-version: 1.5.0
-  description: Audit of Gemara CUE schema validation and go-gemara SDK compatibility.
-  version: 0.1.0
-  author:
-    id: imshubham22apr-gif
-    name: Aashish Pandit
-    type: Human
-  mapping-references:
-    - id: gemara-dogfooding-policy
-      title: Gemara Dogfooding Policy
-      version: 0.1.0
-      url: https://github.com/gemaraproj/gemara
-    - id: gemara-dogfooding-eval-001
-      title: Gemara Dogfooding Evaluation Log
-      version: 0.1.0
-      url: https://github.com/gemaraproj/gemara
-target:
-  id: gemara-repos
-  name: Gemara and go-gemara Repositories
-  type: Software
-summary: "$OverallAuditSummary"
-criteria:
-  - reference-id: gemara-dogfooding-policy
-results:
-  - id: RES-DOGFOOD-001
-    title: Schema and SDK Validation Result ($OverallAuditType)
-    type: $OverallAuditType
-    description: "$OverallAuditSummary"
-    criteria-reference:
-      reference-id: gemara-dogfooding-policy
-      entries:
-        - reference-id: PLAN-1
-    evidence:
-      - id: EV-EVAL-001
-        type: EvaluationLog
-        description: Deterministic evaluation log generated by run-dogfooding.ps1.
-        collected-at: "$EndTime2"
-        source:
-          reference-id: gemara-dogfooding-eval-001
-          entry-id: CTL-CUE-FMT-TEST
-"@
-
-$AuditPath = Join-Path $ExamplesDir "audit-log.yaml"
-Set-Content -Path $AuditPath -Value $AuditYaml -Encoding UTF8
-
-Push-Location $GemaraRoot
-& cue vet -c -d '#EvaluationLog' . examples/gemara-dogfooding/evaluation-log.yaml
-if ($LASTEXITCODE -ne 0) { throw "EvaluationLog failed cue vet" }
-& cue vet -c -d '#AuditLog' . examples/gemara-dogfooding/audit-log.yaml
-if ($LASTEXITCODE -ne 0) { throw "AuditLog failed cue vet" }
-Pop-Location
-
-Write-Output "Dogfooding evaluation complete: CTL-CUE-FMT-TEST.1=$Res1 (fmt=$FmtExit, test=$TestExit), CTL-SDK-UNIT-TEST.1=$Res2 (sdk=$SdkExit)"

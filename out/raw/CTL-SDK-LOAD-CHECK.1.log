@@ -1,0 +1,4 @@
+﻿CMD: go test -count=1 ./...
+CWD: C:\Users\dhara\AppData\Local\Temp\go-gemara-ff479a09
+EXIT: -1
+go binary not found on PATH (missing)

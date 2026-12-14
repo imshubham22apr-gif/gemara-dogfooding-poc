@@ -1,0 +1,21 @@
+{
+  "poc": "gemara-dogfooding-poc",
+  "description": "Pinned upstream source repositories and tool versions for the Gemara dogfooding POC.",
+  "sources": {
+    "gemara": {
+      "repository": "https://github.com/gemaraproj/gemara.git",
+      "commit": "879a71c11046acd87db13dc9e98db5a1d29d06fd",
+      "schema_version": "1.5.0"
+    },
+    "go-gemara": {
+      "repository": "https://github.com/gemaraproj/go-gemara.git",
+      "commit": "3ef3eef13de6d2a2ebd5c4a24bb95cb88f1c668a",
+      "schema_version": "v1.5.0"
+    }
+  },
+  "tools": {
+    "cue": "v0.17.1",
+    "go": "go1.26.5"
+  },
+  "how_to_update": "Update the commit SHA in this file, re-run ./dogfooding/run-dogfooding.ps1 from a clean clone, and commit the newly generated evaluation-log.yaml and audit-log.yaml alongside the updated pin."
+}

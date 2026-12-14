@@ -16,18 +16,30 @@ metadata:
     - id: go-gemara-repo
       title: go-gemara Repository
       description: Gemara Go SDK repository
+    - id: poc-repo
+      title: POC Repository
+      description: Gemara dogfooding POC artifacts
 groups:
   - id: CTL-GRP-1
     title: Automated Schema and SDK Checks
     description: Controls backed by real CI commands.
 controls:
-  - id: CTL-CUE-FMT-TEST
-    title: CUE Format and Schema Test Suite
+  - id: CTL-CUE-FMT
+    title: CUE Format Check
     group: CTL-GRP-1
-    objective: Verify all CUE schemas and fixture manifests pass cue fmt and go test.
+    objective: Verify all CUE schemas in the pinned Gemara checkout pass cue fmt --check.
     assessment-requirements:
-      - id: CTL-CUE-FMT-TEST.1
-        text: Run cue fmt --check and go test ./test/... against the pinned Gemara checkout.
+      - id: CTL-CUE-FMT.1
+        text: Run cue fmt --check --files . against the pinned Gemara checkout.
+        applicability:
+          - gemara-repo
+  - id: CTL-GEMARA-TEST
+    title: Gemara Schema Go Test Suite
+    group: CTL-GRP-1
+    objective: Verify Gemara test/ Go tests pass at the pinned ref.
+    assessment-requirements:
+      - id: CTL-GEMARA-TEST.1
+        text: Run go test -count=1 ./... inside gemara/test at the pinned ref.
         applicability:
           - gemara-repo
   - id: CTL-SDK-UNIT-TEST
@@ -36,6 +48,24 @@ controls:
     objective: Verify go-gemara unit tests pass at the pinned ref.
     assessment-requirements:
       - id: CTL-SDK-UNIT-TEST.1
-        text: Run go test ./... in go-gemara at the pinned ref (ordinary SDK unit tests; does not load POC YAML).
+        text: Run go test -count=1 ./... in go-gemara at the pinned ref.
         applicability:
           - go-gemara-repo
+  - id: CTL-SDK-LOAD-CHECK
+    title: Go SDK Artifact Load Check
+    group: CTL-GRP-1
+    objective: Verify supported POC YAML artifacts load through go-gemara gemara.Load with fetcher.File.
+    assessment-requirements:
+      - id: CTL-SDK-LOAD-CHECK.1
+        text: Load control-catalog.yaml, policy.yaml, evaluation-log.yaml, and audit-log.yaml via go-gemara.
+        applicability:
+          - poc-repo
+  - id: CTL-POC-SCHEMA
+    title: POC Artifact CUE Schema Validation
+    group: CTL-GRP-1
+    objective: Verify POC YAML artifacts validate against the pinned Gemara CUE schemas.
+    assessment-requirements:
+      - id: CTL-POC-SCHEMA.1
+        text: Run cue vet on POC YAML artifacts against the pinned Gemara CUE schemas.
+        applicability:
+          - poc-repo

@@ -42,21 +42,45 @@ adherence:
     - id: METHOD-AUTO
       type: Behavioral
       mode: Automated
-      description: Deterministic local runner executing cue fmt, go test, and go-gemara checks.
+      description: Deterministic local runner executing cue fmt, go test, cue vet, and go-gemara checks.
   assessment-plans:
     - id: PLAN-1
-      requirement-id: CTL-CUE-FMT-TEST.1
+      requirement-id: CTL-CUE-FMT.1
       frequency: Per-commit
       evaluation-methods:
-        - id: METHOD-AUTO-CUE
+        - id: METHOD-AUTO-CUE-FMT
           type: Behavioral
           mode: Automated
-          description: Run cue fmt --check and go test ./test/...
+          description: Run cue fmt --check --files .
     - id: PLAN-2
+      requirement-id: CTL-GEMARA-TEST.1
+      frequency: Per-commit
+      evaluation-methods:
+        - id: METHOD-AUTO-GEMARA-TEST
+          type: Behavioral
+          mode: Automated
+          description: Run go test -count=1 ./... in gemara/test
+    - id: PLAN-3
       requirement-id: CTL-SDK-UNIT-TEST.1
       frequency: Per-commit
       evaluation-methods:
-        - id: METHOD-AUTO-SDK
+        - id: METHOD-AUTO-SDK-UNIT
           type: Behavioral
           mode: Automated
-          description: Run go test ./... in go-gemara
+          description: Run go test -count=1 ./... in go-gemara
+    - id: PLAN-4
+      requirement-id: CTL-SDK-LOAD-CHECK.1
+      frequency: Per-commit
+      evaluation-methods:
+        - id: METHOD-AUTO-SDK-LOAD
+          type: Behavioral
+          mode: Automated
+          description: Load supported POC YAML artifacts via go-gemara gemara.Load
+    - id: PLAN-5
+      requirement-id: CTL-POC-SCHEMA.1
+      frequency: Per-commit
+      evaluation-methods:
+        - id: METHOD-AUTO-POC-SCHEMA
+          type: Behavioral
+          mode: Automated
+          description: Validate POC YAML artifacts with cue vet

@@ -1,0 +1,22 @@
+﻿CMD: cue fmt --check --files .
+CWD: C:\Users\dhara\AppData\Local\Temp\gemara-21faba11
+EXIT: 1
+auditlog.cue
+capabilitycatalog.cue
+collections.cue
+controlcatalog.cue
+enforcementlog.cue
+entities.cue
+evaluationlog.cue
+evidence.cue
+guidancecatalog.cue
+lexicon.cue
+mapping_inline.cue
+mappingdocument.cue
+metadata.cue
+policy.cue
+principlecatalog.cue
+riskcatalog.cue
+threatcatalog.cue
+vectorcatalog.cue
+

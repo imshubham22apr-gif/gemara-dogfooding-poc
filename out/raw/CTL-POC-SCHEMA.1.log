@@ -1,0 +1,4 @@
+﻿CMD: cue vet -c . control-catalog.yaml -d #ControlCatalog
+CWD: C:\Users\dhara\AppData\Local\Temp\gemara-21faba11
+EXIT: 0
+

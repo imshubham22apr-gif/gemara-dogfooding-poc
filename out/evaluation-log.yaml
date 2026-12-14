@@ -1,0 +1,86 @@
+﻿metadata:
+  id: gemara-dogfooding-eval-001
+  type: EvaluationLog
+  gemara-version: 1.5.0
+  description: Deterministic dogfooding evaluation of Gemara CUE schemas and go-gemara SDK.
+  version: 0.1.0
+  author:
+    id: imshubham22apr-gif
+    name: Aashish Pandit
+    type: Human
+  mapping-references:
+    - id: gemara-dogfooding-controls
+      title: Gemara Dogfooding Control Catalog
+      version: 0.1.0
+      url: https://github.com/imshubham22apr-gif/gemara-dogfooding-poc/blob/main/examples/gemara-dogfooding/control-catalog.yaml
+target:
+  id: gemara-repos
+  name: Gemara (879a71c11046acd87db13dc9e98db5a1d29d06fd) and go-gemara (3ef3eef13de6d2a2ebd5c4a24bb95cb88f1c668a)
+  type: Software
+result: Unknown
+evaluations:
+  - name: CUE Format Check
+    result: Failed
+    message: "Exit 1: auditlog.cue capabilitycatalog.cue collections.cue controlcatalog.cue enforcementlog.cue entities.cue evaluationlog.cue evidence.cue guidancecatalog.cue lexicon.cue mapping_inline.cue mappingdocument...."
+    control:
+      reference-id: gemara-dogfooding-controls
+      entry-id: CTL-CUE-FMT
+    assessment-logs:
+      - requirement:
+          reference-id: gemara-dogfooding-controls
+          entry-id: CTL-CUE-FMT.1
+        result: Failed
+        start: "2026-12-14T11:24:28Z"
+        end: "2026-12-14T11:24:28Z"
+  - name: Gemara Go Test Suite
+    result: Unknown
+    message: "Exit -1: go binary not found on PATH (missing)"
+    control:
+      reference-id: gemara-dogfooding-controls
+      entry-id: CTL-GEMARA-TEST
+    assessment-logs:
+      - requirement:
+          reference-id: gemara-dogfooding-controls
+          entry-id: CTL-GEMARA-TEST.1
+        result: Unknown
+        start: "2026-12-14T11:24:28Z"
+        end: "2026-12-14T11:24:28Z"
+  - name: go-gemara Unit Tests
+    result: Unknown
+    message: "Exit -1: go binary not found on PATH (missing)"
+    control:
+      reference-id: gemara-dogfooding-controls
+      entry-id: CTL-SDK-UNIT-TEST
+    assessment-logs:
+      - requirement:
+          reference-id: gemara-dogfooding-controls
+          entry-id: CTL-SDK-UNIT-TEST.1
+        result: Unknown
+        start: "2026-12-14T11:24:28Z"
+        end: "2026-12-14T11:24:28Z"
+  - name: go-gemara Artifact Load Check
+    result: Unknown
+    message: "Exit -1: go binary not found on PATH (missing)"
+    control:
+      reference-id: gemara-dogfooding-controls
+      entry-id: CTL-SDK-LOAD-CHECK
+    assessment-logs:
+      - requirement:
+          reference-id: gemara-dogfooding-controls
+          entry-id: CTL-SDK-LOAD-CHECK.1
+        result: Unknown
+        start: "2026-12-14T11:24:28Z"
+        end: "2026-12-14T11:24:28Z"
+  - name: POC Schema Validation
+    result: Passed
+    message: "Exit 0: "
+    control:
+      reference-id: gemara-dogfooding-controls
+      entry-id: CTL-POC-SCHEMA
+    assessment-logs:
+      - requirement:
+          reference-id: gemara-dogfooding-controls
+          entry-id: CTL-POC-SCHEMA.1
+        result: Passed
+        start: "2026-12-14T11:24:28Z"
+        end: "2026-12-14T11:24:28Z"
