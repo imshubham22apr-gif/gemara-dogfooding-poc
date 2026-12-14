@@ -72,15 +72,15 @@ To use existing local checkouts and a custom output directory:
 | `CTL-SDK-LOAD-CHECK.1` | `go-gemara` typed load check | `<go-gemara>` |
 | `CTL-POC-SCHEMA.1` | `cue vet -c . control-catalog.yaml -d "#ControlCatalog"` | `<gemara>` |
 
-## Measured Results (2026-12-14, Windows 11, `cue v0.17.1`)
+## Measured Results (2026-12-14, Windows 11, `cue v0.17.1`, `go1.27.4`)
 
 - `.\dogfooding\verify-poc.ps1` → exit `0` (`POC offline consistency check passed (5 controls/plans verified, pinned-sources.json valid).`)
 - `.\scripts\verify.Tests.ps1` → exit `0` (`Fixture tests passed (all-pass with spaces in path, failure-continuation + Gap).`)
-- `.\scripts\verify.ps1` → exit `1` (honest `Gap` recorded in `out/audit-log.yaml`):
+- `.\scripts\verify.ps1` → exit `1` (`result: Failed` in `out/evaluation-log.yaml`, `type: Gap` in `out/audit-log.yaml`):
   - `CTL-CUE-FMT.1`: `Failed` (upstream `gemara` CUE files at pinned commit fail `cue fmt --check --files .` under `cue v0.17.1`)
-  - `CTL-GEMARA-TEST.1`: `Unknown` (`go` binary not found on `PATH`)
-  - `CTL-SDK-UNIT-TEST.1`: `Unknown` (`go` binary not found on `PATH`)
-  - `CTL-SDK-LOAD-CHECK.1`: `Unknown` (`go` binary not found on `PATH`)
+  - `CTL-GEMARA-TEST.1`: `Passed` (`ok github.com/gemaraproj/gemara/test`)
+  - `CTL-SDK-UNIT-TEST.1`: `Passed` (`ok github.com/gemaraproj/go-gemara` and subpackages)
+  - `CTL-SDK-LOAD-CHECK.1`: `Passed`
   - `CTL-POC-SCHEMA.1`: `Passed` (`control-catalog.yaml` validated against `#ControlCatalog` in pinned `gemara`)
 
 ## Troubleshooting & Maintainer Notes
