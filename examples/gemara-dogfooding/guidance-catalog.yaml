@@ -1,0 +1,25 @@
+title: Gemara Dogfooding Guidance Catalog
+type: Best Practice
+metadata:
+  id: gemara-dogfooding-guidance
+  type: GuidanceCatalog
+  gemara-version: 1.5.0
+  description: Guidance for validating Gemara schemas and go-gemara SDK compatibility.
+  version: 0.1.0
+  author:
+    id: imshubham22apr-gif
+    name: Aashish Pandit
+    type: Human
+groups:
+  - id: GDG-GRP-1
+    title: Schema and SDK Alignment
+    description: Ensure CUE schemas and Go SDK types stay synchronized.
+guidelines:
+  - id: GDG-1
+    title: Pin Schema and SDK Versions
+    group: GDG-GRP-1
+    objective: Keep CUE schema definitions and go-gemara generated types aligned on a known version.
+    statements:
+      - id: GDG-1.1
+        title: Document SchemaVersion Boundary
+        text: Record both the CUE schema commit and go-gemara SchemaVersion before evaluating artifacts.

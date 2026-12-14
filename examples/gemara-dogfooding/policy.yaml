@@ -1,0 +1,62 @@
+title: Gemara Dogfooding Policy
+metadata:
+  id: gemara-dogfooding-policy
+  type: Policy
+  gemara-version: 1.5.0
+  description: Policy requiring CUE schema validation and go-gemara SDK compatibility.
+  version: 0.1.0
+  author:
+    id: imshubham22apr-gif
+    name: Aashish Pandit
+    type: Human
+  mapping-references:
+    - id: gemara-dogfooding-controls
+      title: Gemara Dogfooding Control Catalog
+      version: 0.1.0
+      url: https://github.com/gemaraproj/gemara
+contacts:
+  responsible:
+    - maintainer
+  accountable:
+    - maintainer
+stakeholders:
+  roles:
+    - id: maintainer
+      title: Repository Maintainer
+      description: Maintainer responsible for schema and SDK alignment.
+  parties:
+    - id: apandit
+      name: Aashish Pandit
+      type: Human
+  assignments:
+    - role-id: maintainer
+      party-ids:
+        - apandit
+scope:
+  in:
+    technologies:
+      - CUE
+      - Go
+adherence:
+  evaluation-methods:
+    - id: METHOD-AUTO
+      type: Behavioral
+      mode: Automated
+      description: Deterministic local runner executing cue fmt, go test, and go-gemara checks.
+  assessment-plans:
+    - id: PLAN-1
+      requirement-id: CTL-CUE-FMT-TEST.1
+      frequency: Per-commit
+      evaluation-methods:
+        - id: METHOD-AUTO-CUE
+          type: Behavioral
+          mode: Automated
+          description: Run cue fmt --check and go test ./test/...
+    - id: PLAN-2
+      requirement-id: CTL-SDK-UNIT-TEST.1
+      frequency: Per-commit
+      evaluation-methods:
+        - id: METHOD-AUTO-SDK
+          type: Behavioral
+          mode: Automated
+          description: Run go test ./... in go-gemara

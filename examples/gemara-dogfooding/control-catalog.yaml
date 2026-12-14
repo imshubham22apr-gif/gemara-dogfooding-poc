@@ -1,0 +1,41 @@
+title: Gemara Dogfooding Control Catalog
+metadata:
+  id: gemara-dogfooding-controls
+  type: ControlCatalog
+  gemara-version: 1.5.0
+  description: Controls verifying Gemara CUE schemas and go-gemara SDK alignment.
+  version: 0.1.0
+  author:
+    id: imshubham22apr-gif
+    name: Aashish Pandit
+    type: Human
+  applicability-groups:
+    - id: gemara-repo
+      title: Gemara Repository
+      description: Gemara CUE schema repository
+    - id: go-gemara-repo
+      title: go-gemara Repository
+      description: Gemara Go SDK repository
+groups:
+  - id: CTL-GRP-1
+    title: Automated Schema and SDK Checks
+    description: Controls backed by real CI commands.
+controls:
+  - id: CTL-CUE-FMT-TEST
+    title: CUE Format and Schema Test Suite
+    group: CTL-GRP-1
+    objective: Verify all CUE schemas and fixture manifests pass cue fmt and go test.
+    assessment-requirements:
+      - id: CTL-CUE-FMT-TEST.1
+        text: Run cue fmt --check and go test ./test/... against the pinned Gemara checkout.
+        applicability:
+          - gemara-repo
+  - id: CTL-SDK-UNIT-TEST
+    title: Go SDK Unit Test Suite
+    group: CTL-GRP-1
+    objective: Verify go-gemara unit tests pass at the pinned ref.
+    assessment-requirements:
+      - id: CTL-SDK-UNIT-TEST.1
+        text: Run go test ./... in go-gemara at the pinned ref (ordinary SDK unit tests; does not load POC YAML).
+        applicability:
+          - go-gemara-repo

@@ -1,0 +1,24 @@
+title: Gemara Dogfooding Capability Catalog
+metadata:
+  id: gemara-dogfooding-capabilities
+  type: CapabilityCatalog
+  gemara-version: 1.5.0
+  description: Core capabilities of the Gemara schema and go-gemara SDK toolchain.
+  version: 0.1.0
+  author:
+    id: imshubham22apr-gif
+    name: Aashish Pandit
+    type: Human
+groups:
+  - id: CAP-GRP-1
+    title: Validation and Loading
+    description: Core schema validation and SDK loading capabilities.
+capabilities:
+  - id: CAP-CUE-VAL
+    title: CUE Schema Validation
+    group: CAP-GRP-1
+    description: Validate YAML/JSON governance artifacts against Gemara CUE definitions.
+  - id: CAP-SDK-LOAD
+    title: Go SDK Artifact Loading
+    group: CAP-GRP-1
+    description: Load and unmarshal Gemara artifacts into typed go-gemara structs without silent field loss.

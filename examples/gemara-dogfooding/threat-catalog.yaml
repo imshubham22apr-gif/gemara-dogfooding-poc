@@ -1,0 +1,24 @@
+title: Gemara Dogfooding Threat Catalog
+metadata:
+  id: gemara-dogfooding-threats
+  type: ThreatCatalog
+  gemara-version: 1.5.0
+  description: Failure modes when CUE schemas and go-gemara SDK diverge.
+  version: 0.1.0
+  author:
+    id: imshubham22apr-gif
+    name: Aashish Pandit
+    type: Human
+groups:
+  - id: THR-GRP-1
+    title: Schema-SDK Drift
+    description: Threats arising from schema/SDK version skew.
+threats:
+  - id: THR-DRIFT-1
+    title: Schema-SDK Field Drift
+    group: THR-GRP-1
+    description: CUE schema accepts a field that go-gemara drops or misinterprets during YAML unmarshaling.
+    capabilities:
+      - reference-id: gemara-dogfooding-capabilities
+        entries:
+          - reference-id: CAP-SDK-LOAD
