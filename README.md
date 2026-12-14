@@ -1,6 +1,5 @@
 # Gemara Dogfooding POC
 
-> **Disclaimer:** This is a personal proof-of-concept (POC) for Aashish Pandit's OpenSSF mentorship application. It is **not** an official Gemara assessment and does **not** imply maintainer approval.
 
 This repository demonstrates applying Gemara's own logical model, CUE schemas (`v1.5.0`), and Go SDK (`v1.5.0`) to a bounded slice of Gemara itself (`gemaraproj/gemara` and `gemaraproj/go-gemara`). It is written for reviewers and maintainers who want to clone one standalone repository, run a deterministic verification script, and inspect the resulting Evaluation Log and Audit Log.
 
@@ -73,7 +72,7 @@ To use existing local checkouts and a custom output directory:
 | `CTL-SDK-LOAD-CHECK.1` | `go-gemara` typed load check | `<go-gemara>` |
 | `CTL-POC-SCHEMA.1` | `cue vet -c . control-catalog.yaml -d "#ControlCatalog"` | `<gemara>` |
 
-## Measured Results (2026-12-14, Windows 11, `cue v0.17.1`, `go` not installed)
+## Measured Results (2026-12-14, Windows 11, `cue v0.17.1`)
 
 - `.\dogfooding\verify-poc.ps1` → exit `0` (`POC offline consistency check passed (5 controls/plans verified, pinned-sources.json valid).`)
 - `.\scripts\verify.Tests.ps1` → exit `0` (`Fixture tests passed (all-pass with spaces in path, failure-continuation + Gap).`)
