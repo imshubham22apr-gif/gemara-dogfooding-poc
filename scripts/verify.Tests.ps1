@@ -35,6 +35,7 @@ try {
     if ($LASTEXITCODE -eq 0) { throw "Expected nonzero exit for failing fixture" }
     $evalFail = Get-Content (Join-Path $OutFail "evaluation-log.yaml") -Raw
     $auditFail = Get-Content (Join-Path $OutFail "audit-log.yaml") -Raw
+    if ($evalFail -notmatch "result: Failed") { throw "Expected result: Failed in evaluation-log.yaml" }
     if ($evalFail -notmatch "CTL-POC-SCHEMA\.1") { throw "Expected remaining checks to run after failure" }
     if ($auditFail -notmatch "type: Gap") { throw "Expected Gap in audit-log.yaml" }
 

@@ -142,8 +142,8 @@ try {
         Push-Location $GemaraPath; try { & cue vet -c . (Join-Path $ExamplesDir "control-catalog.yaml") -d "#ControlCatalog" } finally { Pop-Location }
     }
 
-    $AllPassed = ($Checks | Where-Object { $_.Result -ne "Passed" }).Count -eq 0
-    $OverallEval = if ($AllPassed) { "Passed" } elseif (($Checks | Where-Object { $_.Result -eq "Failed" }).Count -gt 0) { "Failed" } else { "Unknown" }
+    $AllPassed = @($Checks | Where-Object { $_.Result -ne "Passed" }).Count -eq 0
+    $OverallEval = if ($AllPassed) { "Passed" } elseif (@($Checks | Where-Object { $_.Result -eq "Failed" }).Count -gt 0) { "Failed" } else { "Unknown" }
     $AuditType = if ($AllPassed) { "Observation" } else { "Gap" }
 
     $EvalPath = Join-Path $OutDir "evaluation-log.yaml"
