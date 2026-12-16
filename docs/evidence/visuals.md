@@ -1,48 +1,60 @@
 # Visual Evidence & Organizational Value — Gemara Dogfooding POC
 
-> **Note:** The YAML artifacts in `out/` and `examples/gemara-dogfooding/` and the raw logs in `out/raw/` are the source of truth. This page summarizes the flow, before/after traceability, and measured counts from the 2026-12-14 run (`gemara` `879a71c11046acd87db13dc9e98db5a1d29d06fd`, `go-gemara` `3ef3eef13de6d2a2ebd5c4a24bb95cb88f1c668a`, schema `v1.5.0`).
+> **Disclaimer:** This is a personal POC, not an official Gemara assessment or maintainer-approved standard. The YAML artifacts in `out/` and `examples/gemara-dogfooding/` and the raw logs in `out/raw/` are the source of truth.
 
-## 1. End-to-End Flow
+## 1. Map of the Gemara Artifacts
+
+This diagram maps the relationships in this POC rather than implying every project must follow one fixed sequence. The pinned repositories and CI commands represent **Layer 4 activity** being assessed (Gemara describes Layer 4 but does not define a schema for it).
 
 ```mermaid
 flowchart LR
-  OBJ["Objectives & Risks\n(guidance, capability, threat)"] --> CAT["Control Catalog & Policy\n(5 controls, PLAN-1..PLAN-5)"]
-  CAT --> G["gemaraproj/gemara\n879a71c (In Scope)"]
-  CAT --> S["gemaraproj/go-gemara\n3ef3eef (In Scope)"]
-  CAT -. "Out of Scope" .-> OOS["gemara-mcp & website\nmake lintinsights / breaking-check"]
-  G --> RUN["scripts/verify.ps1"]
-  S --> RUN
-  RUN --> EVAL["out/evaluation-log.yaml\n+ out/raw/*.log"]
-  EVAL --> AUD["out/audit-log.yaml\n(Gap / Observation)"]
+  subgraph L12["Layers 1–2: Objectives, Capabilities & Risks"]
+    G["Guidance Catalog"]
+    C["Capability Catalog"]
+    T["Threat Catalog"]
+  end
+  subgraph L3["Layer 3: Controls & Policy"]
+    CTL["Control Catalog\n(5 controls)"]
+    POL["Policy\n(PLAN-1..PLAN-5)"]
+  end
+  subgraph L4["Layer 4: Assessed Activity (No Gemara Schema)"]
+    REPO["gemara (879a71c) & go-gemara (3ef3eef)\nvia scripts/verify.ps1"]
+  end
+  subgraph L56["Evaluation & Audit Records"]
+    EVAL["out/evaluation-log.yaml\n(tool-produced)"]
+    AUD["out/audit-log.yaml\n(demo record for review)"]
+  end
+
+  G & C & T --> CTL
+  CTL --> POL
+  POL --> REPO
+  REPO --> EVAL
+  EVAL --> AUD
 ```
 
-## 2. Organizational Value (Before / After)
+## 2. Real Runner Summary (2026-12-14)
 
-| Dimension | Before (Separate Upstream Checks) | After (Gemara Dogfooding POC) |
-|---|---|---|
-| Check execution | `cue fmt --check` and `go test` run as separate ad-hoc commands | `scripts/verify.ps1` runs 5 scoped controls against pinned SHAs |
-| Failure visibility | Single bundled control could hide individual failures | Each control (`CTL-CUE-FMT.1` .. `CTL-POC-SCHEMA.1`) has its own result & raw log |
-| Auditability | No machine-readable link from policy to command output | `out/audit-log.yaml` references `PLAN-1..5` and `out/evaluation-log.yaml` |
+- **Command:** `.\scripts\verify.ps1` (Windows 11, `cue v0.17.1`, `go1.27.4`)
+- **Pinned refs:** `gemara` `879a71c11046acd87db13dc9e98db5a1d29d06fd`, `go-gemara` `3ef3eef13de6d2a2ebd5c4a24bb95cb88f1c668a`
+- **Observed summary (exit `1`):**
+  ```text
+  Summary: CTL-CUE-FMT.1=Failed, CTL-GEMARA-TEST.1=Passed, CTL-SDK-UNIT-TEST.1=Passed, CTL-SDK-LOAD-CHECK.1=Passed, CTL-POC-SCHEMA.1=Passed
+  ```
+  The runner preserves the honest mix (1 failed check, 4 passing checks) and exits non-zero rather than turning a failure into a green result.
 
-## 3. Measured Status Coverage (2026-12-14 Run)
+## 3. Evaluation Log Beside Audit Log
 
-Generated from `out/evaluation-log.yaml` (`scripts/verify.ps1`, Windows 11, `cue v0.17.1`, `go` not installed):
+> **Caption:** The Evaluation Log records the runner's observed result. The linked Audit Log is a demonstration record for review; it is not an independent audit.
 
-```mermaid
-xychart-beta
-  title "Controls Attempted (5 Total) — 2026-12-14"
-  x-axis ["Passed", "Failed", "Unknown (go missing)"]
-  y-axis "Count" 0 --> 5
-  bar [1, 1, 3]
-```
+Both logs reference the same control (`CTL-CUE-FMT` / `CTL-CUE-FMT.1`) and agree on the outcome (`result: Failed` in `out/evaluation-log.yaml` and `type: Gap` in `out/audit-log.yaml`).
 
-> This chart demonstrates **traceability and visibility** across the 5 declared controls, not a measured reduction in Gemara's risk.
+## 4. POC Requirement-to-Check Traceability (Current Mapping)
 
-## 4. Claim-to-Evidence Table
+*Note: This table reflects this POC's current mapping, not a maintainer-approved Gemara standard.*
 
-| Claim | Source / Artifact | Reproduction Command | Visual / Diagram | Run / Data Mode | Limitation |
-|---|---|---|---|---|---|
-| POC artifacts are internally consistent | [control-catalog.yaml](../../examples/gemara-dogfooding/control-catalog.yaml), [policy.yaml](../../examples/gemara-dogfooding/policy.yaml) | `.\dogfooding\verify-poc.ps1` | End-to-End Flow (above) | Offline | Checks ID/plan alignment, not full CUE semantics |
-| Runner handles pass & failure-continuation | [scripts/verify.Tests.ps1](../../scripts/verify.Tests.ps1) | `.\scripts\verify.Tests.ps1` | Before/After Table (above) | Offline fixture | Uses injected `CommandRunner` |
-| `control-catalog.yaml` validates against pinned `gemara` CUE schema | [out/evaluation-log.yaml](../../out/evaluation-log.yaml) | `.\scripts\verify.ps1` | Measured Status Coverage (`Passed: 1`) | Pinned clone + local `cue` | `go` checks recorded `Unknown` (no `go` binary) |
-| Upstream `gemara` CUE formatting failure is preserved honestly as `Gap` | [out/audit-log.yaml](../../out/audit-log.yaml) | `.\scripts\verify.ps1` | Measured Status Coverage (`Failed: 1`) | Pinned clone + local `cue` | Unchanged upstream `gemara` files fail `cue fmt --check` |
+| POC Requirement | Control | Check or Evidence | Result |
+|---|---|---|---|
+| Check CUE formatting | `CTL-CUE-FMT.1` | `cue fmt --check --files .` | `Failed` / `Gap` |
+| Check Gemara tests | `CTL-GEMARA-TEST.1` | `go test -count=1 ./...` (`gemara/test`) | `Passed` |
+| Check SDK tests and loading | `CTL-SDK-UNIT-TEST.1`, `CTL-SDK-LOAD-CHECK.1` | `go test` and typed-load check (`go-gemara`) | `Passed` |
+| Validate the POC control catalog | `CTL-POC-SCHEMA.1` | `cue vet -c . control-catalog.yaml -d "#ControlCatalog"` | `Passed` |
